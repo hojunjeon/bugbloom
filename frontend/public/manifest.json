@@ -1,0 +1,27 @@
+{
+  "name": "BugBloom Terminal",
+  "short_name": "BugBloom",
+  "description": "Bloomberg 스타일의 금융 터미널 - 실시간 시세, AI 분석, 포트폴리오 관리",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#f97316",
+  "orientation": "landscape",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64",
+      "type": "image/x-icon"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

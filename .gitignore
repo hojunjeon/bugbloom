@@ -1,0 +1,59 @@
+# 의존성
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 환경 변수 (절대 커밋하지 마세요!)
+.env
+.env.local
+.env.production
+.env.*.local
+
+# Next.js 빌드
+.next/
+out/
+build/
+
+# Python
+*.egg-info/
+dist/
+*.egg
+.pytest_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# 데이터베이스
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Docker
+docker-compose.override.yml
+
+# SSL 인증서
+certbot/
+
+# 로그
+*.log
+logs/
+
+# 테스트 결과
+coverage/
+.nyc_output/
