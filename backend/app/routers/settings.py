@@ -8,30 +8,22 @@ from sqlalchemy import select
 from app.database import get_db
 from app.models.user import User
 from app.schemas.settings import UserSettingsUpdate, UserSettingsResponse
+from app.routers.auth import get_current_user_dependency
 
 router = APIRouter(prefix="/api/settings", tags=["설정"])
 
 
 @router.get("", response_model=UserSettingsResponse)
-async def get_settings(db: AsyncSession = Depends(get_db)):
+async def get_settings(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user_dependency),
+):
     """사용자 설정 조회"""
-    # TODO: 현재 사용자 기반 (인증 연동 후)
-    result = await db.execute(select(User).where(User.id == 1))
-    user = result.scalar_one_or_none()
-
-    if not user:
-        return UserSettingsResponse(
-            display_name=None,
-            theme="dark",
-            language="ko",
-            default_currency="USD",
-        )
-
-    user_settings = user.settings or {}
+    user_settings = current_user.settings or {}
     api_keys = user_settings.get("api_keys", {})
 
     return UserSettingsResponse(
-        display_name=user.display_name,
+        display_name=current_user.display_name,
         theme=user_settings.get("theme", "dark"),
         language=user_settings.get("language", "ko"),
         default_currency=user_settings.get("default_currency", "USD"),
@@ -42,19 +34,16 @@ async def get_settings(db: AsyncSession = Depends(get_db)):
 
 
 @router.put("", response_model=UserSettingsResponse)
-async def update_settings(request: UserSettingsUpdate, db: AsyncSession = Depends(get_db)):
+async def update_settings(
+    request: UserSettingsUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user_dependency),
+):
     """사용자 설정 업데이트"""
-    # TODO: 현재 사용자 기반 (인증 연동 후)
-    result = await db.execute(select(User).where(User.id == 1))
-    user = result.scalar_one_or_none()
-
-    if not user:
-        raise HTTPException(status_code=404, detail="사용자를 찾을 수 없습니다.")
-
-    current_settings = user.settings or {}
+    current_settings = current_user.settings or {}
 
     if request.display_name is not None:
-        user.display_name = request.display_name
+        current_user.display_name = request.display_name
     if request.theme is not None:
         current_settings["theme"] = request.theme
     if request.language is not None:
@@ -69,13 +58,13 @@ async def update_settings(request: UserSettingsUpdate, db: AsyncSession = Depend
     if request.notification_settings is not None:
         current_settings["notification_settings"] = request.notification_settings
 
-    user.settings = current_settings
+    current_user.settings = current_settings
     await db.flush()
-    await db.refresh(user)
+    await db.refresh(current_user)
 
     api_keys = current_settings.get("api_keys", {})
     return UserSettingsResponse(
-        display_name=user.display_name,
+        display_name=current_user.display_name,
         theme=current_settings.get("theme", "dark"),
         language=current_settings.get("language", "ko"),
         default_currency=current_settings.get("default_currency", "USD"),

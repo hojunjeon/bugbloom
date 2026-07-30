@@ -3,7 +3,9 @@ type ConnectionHandler = () => void;
 
 interface WebSocketMessage {
   type: string;
-  data: unknown;
+  data?: unknown;
+  action?: string;
+  symbols?: string[];
 }
 
 class WebSocketClient {
@@ -18,7 +20,7 @@ class WebSocketClient {
   private subscriptions: Set<string> = new Set();
 
   constructor(url?: string) {
-    this.url = url || process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8000/ws';
+    this.url = url || process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8000/ws/market';
   }
 
   connect(token?: string): void {
@@ -33,10 +35,13 @@ class WebSocketClient {
         this.isConnected = true;
         this.onConnectHandlers.forEach((handler) => handler());
 
-        // Re-subscribe to previous subscriptions
-        this.subscriptions.forEach((symbol) => {
-          this.send({ type: 'subscribe', data: { symbol } });
-        });
+        // Re-subscribe to previous subscriptions using backend-compatible format
+        if (this.subscriptions.size > 0) {
+          this.sendRaw({
+            action: 'subscribe',
+            symbols: Array.from(this.subscriptions),
+          });
+        }
       };
 
       this.ws.onmessage = (event) => {
@@ -92,23 +97,24 @@ class WebSocketClient {
     }, this.reconnectInterval);
   }
 
-  send(message: WebSocketMessage): void {
+  private sendRaw(message: Record<string, unknown>): void {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(message));
     }
   }
 
   subscribe(symbol: string): void {
-    this.subscriptions.add(symbol);
+    this.subscriptions.add(symbol.toUpperCase());
     if (this.isConnected) {
-      this.send({ type: 'subscribe', data: { symbol } });
+      // Send in backend-compatible format: {action, symbols}
+      this.sendRaw({ action: 'subscribe', symbols: [symbol.toUpperCase()] });
     }
   }
 
   unsubscribe(symbol: string): void {
-    this.subscriptions.delete(symbol);
+    this.subscriptions.delete(symbol.toUpperCase());
     if (this.isConnected) {
-      this.send({ type: 'unsubscribe', data: { symbol } });
+      this.sendRaw({ action: 'unsubscribe', symbols: [symbol.toUpperCase()] });
     }
   }
 

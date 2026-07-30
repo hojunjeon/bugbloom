@@ -14,7 +14,7 @@ export default function ResizablePanel({ title, panelId, children }: ResizablePa
   return (
     <div className="flex flex-col h-full">
       {/* Panel Header - Drag Handle */}
-      <div className="terminal-panel-header cursor-move" data-drag-handle={panelId}>
+      <div className="terminal-panel-header cursor-move drag-handle" data-drag-handle={panelId}>
         <div className="flex items-center gap-2">
           {/* Drag indicator */}
           <span className="text-terminal-text-dim">

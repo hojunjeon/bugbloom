@@ -293,10 +293,17 @@ class KoreaInvestmentBroker(BrokerInterface):
         return []
 
 
+# 모의 투자 브로커 싱글톤 인스턴스 (요청 간 상태 유지)
+_paper_broker_instance: "PaperTradingBroker" = None
+
+
 def get_broker(broker_type: str = "paper", is_paper: bool = True) -> BrokerInterface:
     """브로커 인스턴스 생성 팩토리"""
+    global _paper_broker_instance
     if broker_type == "paper" or is_paper:
-        return PaperTradingBroker()
+        if _paper_broker_instance is None:
+            _paper_broker_instance = PaperTradingBroker()
+        return _paper_broker_instance
     elif broker_type == "alpaca":
         return AlpacaBroker(is_paper=is_paper)
     elif broker_type == "interactive_brokers":
@@ -305,4 +312,6 @@ def get_broker(broker_type: str = "paper", is_paper: bool = True) -> BrokerInter
         return KoreaInvestmentBroker()
     else:
         # 기본값은 항상 모의 투자
-        return PaperTradingBroker()
+        if _paper_broker_instance is None:
+            _paper_broker_instance = PaperTradingBroker()
+        return _paper_broker_instance

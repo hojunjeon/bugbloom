@@ -110,28 +110,33 @@ function getErrorMessage(status: number): string {
   }
 }
 
-// Auth API
+// API client instance (declared before usage)
+export const api = new ApiClient(API_BASE_URL);
+
+// Auth API - aligned with backend TokenResponse schema
 export const authApi = {
   login: (email: string, password: string) =>
-    api.post<{ access_token: string; refresh_token: string; user: { id: string; email: string; name: string } }>(
+    api.post<{ access_token: string; refresh_token: string; token_type: string; expires_in: number; user: { id: string; email: string; name: string } }>(
       '/api/auth/login',
       { email, password }
     ),
   register: (email: string, password: string, name: string) =>
-    api.post<{ access_token: string; refresh_token: string; user: { id: string; email: string; name: string } }>(
+    api.post<{ access_token: string; refresh_token: string; token_type: string; expires_in: number; user: { id: string; email: string; name: string } }>(
       '/api/auth/register',
-      { email, password, name }
+      { email, password, display_name: name }
     ),
   refresh: (refreshToken: string) =>
-    api.post<{ access_token: string }>('/api/auth/refresh', { refresh_token: refreshToken }),
-  me: () => api.get<{ id: string; email: string; name: string }>('/api/auth/me'),
+    api.post<{ access_token: string; refresh_token: string }>('/api/auth/refresh', { refresh_token: refreshToken }),
+  me: () => api.get<{ id: number; email: string; display_name: string | null; is_active: boolean; created_at: string }>('/api/auth/me'),
 };
 
-// Market API
+// Market API - aligned with backend routes
 export const marketApi = {
   getQuote: (symbol: string) => api.get<unknown>(`/api/market/quote/${symbol}`),
   getChart: (symbol: string, period: string, interval: string) =>
     api.get<unknown>(`/api/market/chart/${symbol}?period=${period}&interval=${interval}`),
+  getHistory: (symbol: string, period: string) =>
+    api.get<unknown>(`/api/market/history/${symbol}?period=${period}`),
   getIndices: () => api.get<unknown>('/api/market/indices'),
   search: (query: string) => api.get<unknown>(`/api/market/search?q=${query}`),
 };
@@ -147,7 +152,7 @@ export const newsApi = {
   getArticle: (id: string) => api.get<unknown>(`/api/news/${id}`),
 };
 
-// Portfolio API
+// Portfolio API - aligned with backend routes
 export const portfolioApi = {
   getPortfolio: () => api.get<unknown>('/api/portfolio'),
   getHoldings: () => api.get<unknown>('/api/portfolio/holdings'),
@@ -157,11 +162,11 @@ export const portfolioApi = {
 // Watchlist API
 export const watchlistApi = {
   getWatchlist: () => api.get<unknown>('/api/watchlist'),
-  addSymbol: (symbol: string) => api.post<unknown>('/api/watchlist', { symbol }),
-  removeSymbol: (symbol: string) => api.delete<unknown>(`/api/watchlist/${symbol}`),
+  addSymbol: (symbol: string) => api.post<unknown>('/api/watchlist', { name: symbol, description: '' }),
+  removeSymbol: (watchlistId: string) => api.delete<unknown>(`/api/watchlist/${watchlistId}`),
 };
 
-// Orders API
+// Orders API - aligned with backend routes
 export const ordersApi = {
   getOrders: () => api.get<unknown>('/api/orders'),
   placeOrder: (order: unknown) => api.post<unknown>('/api/orders', order),
@@ -177,10 +182,10 @@ export const optionsApi = {
   getExpirations: (symbol: string) => api.get<unknown>(`/api/options/expirations/${symbol}`),
 };
 
-// AI API
+// AI API - aligned with backend routes
 export const aiApi = {
-  chat: (message: string, context?: unknown) =>
-    api.post<unknown>('/api/ai/chat', { message, context }),
+  chat: (message: string, conversationId?: string) =>
+    api.post<unknown>('/api/ai/chat', { message, conversation_id: conversationId }),
   analyze: (symbol: string) => api.get<unknown>(`/api/ai/analyze/${symbol}`),
 };
 
@@ -188,9 +193,8 @@ export const aiApi = {
 export const settingsApi = {
   getSettings: () => api.get<unknown>('/api/settings'),
   updateSettings: (settings: unknown) => api.put<unknown>('/api/settings', settings),
-  saveLayout: (layout: unknown) => api.put<unknown>('/api/settings/layout', layout),
-  getLayout: () => api.get<unknown>('/api/settings/layout'),
+  saveLayout: (layout: unknown) => api.put<unknown>('/api/settings', { layout_config: layout }),
+  getLayout: () => api.get<unknown>('/api/settings'),
 };
 
-export const api = new ApiClient(API_BASE_URL);
 export default api;

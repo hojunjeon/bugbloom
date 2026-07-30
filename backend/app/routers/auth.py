@@ -2,6 +2,7 @@
 인증 라우터 - 회원가입, 로그인, 토큰 갱신
 """
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -10,6 +11,7 @@ from app.schemas.auth import (
     UserLoginRequest,
     TokenResponse,
     TokenRefreshRequest,
+    TokenUserInfo,
     UserResponse,
 )
 from app.services.auth import (
@@ -23,6 +25,29 @@ from app.services.auth import (
 from app.config import settings
 
 router = APIRouter(prefix="/api/auth", tags=["인증"])
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
+
+
+async def get_current_user_dependency(
+    token: str = Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db),
+):
+    """현재 사용자 추출 의존성 (보호 라우트용)"""
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="인증이 필요합니다.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    user = await get_current_user(db, token)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="유효하지 않은 토큰입니다.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
@@ -46,6 +71,11 @@ async def register(request: UserRegisterRequest, db: AsyncSession = Depends(get_
         refresh_token=refresh_token,
         token_type="bearer",
         expires_in=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        user=TokenUserInfo(
+            id=str(user.id),
+            email=user.email,
+            name=user.display_name,
+        ),
     )
 
 
@@ -67,20 +97,34 @@ async def login(request: UserLoginRequest, db: AsyncSession = Depends(get_db)):
         refresh_token=refresh_token,
         token_type="bearer",
         expires_in=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        user=TokenUserInfo(
+            id=str(user.id),
+            email=user.email,
+            name=user.display_name,
+        ),
     )
 
 
 @router.get("/me", response_model=UserResponse)
 async def get_me(
+    token: str = Depends(oauth2_scheme),
     db: AsyncSession = Depends(get_db),
-    token: str = Depends(lambda: ""),  # 실제로는 OAuth2PasswordBearer 사용
 ):
     """현재 사용자 정보 조회"""
-    # 실제 구현에서는 Authorization 헤더에서 토큰 추출
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="인증이 필요합니다.",
-    )
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="인증이 필요합니다.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    user = await get_current_user(db, token)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="유효하지 않은 토큰입니다.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return UserResponse.model_validate(user)
 
 
 @router.post("/refresh", response_model=TokenResponse)

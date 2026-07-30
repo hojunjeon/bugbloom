@@ -33,9 +33,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         refreshToken: response.refresh_token,
       };
       const user: User = {
-        id: response.user.id,
-        email: response.user.email,
-        name: response.user.name,
+        id: response.user?.id || '',
+        email: response.user?.email || email,
+        name: response.user?.name || '',
         createdAt: new Date().toISOString(),
       };
 
@@ -45,7 +45,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       set({ user, tokens, isAuthenticated: true, isLoading: false });
     } catch (error: unknown) {
-      const errMsg = (error as { message?: string }).message || '로그인에 실패했습니다.';
+      const errMsg = (error as { detail?: string; message?: string }).detail
+        || (error as { message?: string }).message
+        || '로그인에 실패했습니다.';
       set({ error: errMsg, isLoading: false });
     }
   },
@@ -59,9 +61,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         refreshToken: response.refresh_token,
       };
       const user: User = {
-        id: response.user.id,
-        email: response.user.email,
-        name: response.user.name,
+        id: response.user?.id || '',
+        email: response.user?.email || email,
+        name: response.user?.name || name,
         createdAt: new Date().toISOString(),
       };
 
@@ -71,7 +73,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       set({ user, tokens, isAuthenticated: true, isLoading: false });
     } catch (error: unknown) {
-      const errMsg = (error as { message?: string }).message || '회원가입에 실패했습니다.';
+      const errMsg = (error as { detail?: string; message?: string }).detail
+        || (error as { message?: string }).message
+        || '회원가입에 실패했습니다.';
       set({ error: errMsg, isLoading: false });
     }
   },

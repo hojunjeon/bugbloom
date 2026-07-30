@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
+import { Responsive, WidthProvider, Layout } from 'react-grid-layout';
 import { useLayoutStore } from '@/stores/layout';
 import { PanelConfig, WidgetType } from '@/types';
 import ResizablePanel from './ResizablePanel';
@@ -14,6 +15,8 @@ import OptionsWidget from '@/components/widgets/OptionsWidget';
 import AIWidget from '@/components/widgets/AIWidget';
 import SECFilingsWidget from '@/components/widgets/SECFilingsWidget';
 import MacroWidget from '@/components/widgets/MacroWidget';
+
+const ResponsiveGridLayout = WidthProvider(Responsive);
 
 const widgetComponents: Record<WidgetType, React.ComponentType> = {
   quote: QuoteWidget,
@@ -45,7 +48,7 @@ export default function PanelContainer() {
   const { currentLayout, updatePanels } = useLayoutStore();
 
   const handleLayoutChange = useCallback(
-    (newLayout: Array<{ i: string; x: number; y: number; w: number; h: number }>) => {
+    (newLayout: Layout[]) => {
       const updatedPanels = currentLayout.panels.map((panel) => {
         const layoutItem = newLayout.find((l) => l.i === panel.i);
         if (layoutItem) {
@@ -58,32 +61,49 @@ export default function PanelContainer() {
     [currentLayout.panels, updatePanels]
   );
 
+  const layouts = useMemo(() => {
+    const lg: Layout[] = currentLayout.panels.map((panel) => ({
+      i: panel.i,
+      x: panel.x,
+      y: panel.y,
+      w: panel.w,
+      h: panel.h,
+      minW: panel.minW || 2,
+      minH: panel.minH || 2,
+      maxW: panel.maxW,
+      maxH: panel.maxH,
+    }));
+    return { lg, md: lg, sm: lg };
+  }, [currentLayout.panels]);
+
   return (
-    <div className="flex-1 overflow-auto p-2">
-      <div
-        className="grid grid-cols-12 gap-2 auto-rows-[80px]"
-        style={{ minHeight: 'calc(100vh - 120px)' }}
+    <div className="flex-1 overflow-auto p-2" style={{ minHeight: 'calc(100vh - 120px)' }}>
+      <ResponsiveGridLayout
+        className="layout"
+        layouts={layouts}
+        breakpoints={{ lg: 1200, md: 996, sm: 768 }}
+        cols={{ lg: 12, md: 12, sm: 6 }}
+        rowHeight={80}
+        onLayoutChange={(layout: Layout[]) => handleLayoutChange(layout)}
+        isDraggable={true}
+        isResizable={true}
+        draggableHandle=".drag-handle"
+        margin={[8, 8]}
+        containerPadding={[0, 0]}
       >
         {currentLayout.panels.map((panel) => {
           const WidgetComponent = widgetComponents[panel.widget];
           const title = widgetTitles[panel.widget];
 
           return (
-            <div
-              key={panel.i}
-              className="terminal-panel overflow-hidden"
-              style={{
-                gridColumn: `span ${panel.w}`,
-                gridRow: `span ${panel.h}`,
-              }}
-            >
+            <div key={panel.i} className="terminal-panel overflow-hidden">
               <ResizablePanel title={title} panelId={panel.i}>
                 <WidgetComponent />
               </ResizablePanel>
             </div>
           );
         })}
-      </div>
+      </ResponsiveGridLayout>
     </div>
   );
 }

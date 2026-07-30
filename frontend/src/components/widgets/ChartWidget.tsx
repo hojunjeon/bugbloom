@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useMarketStore } from '@/stores/market';
-import { ChartPeriod, ChartInterval, ChartIndicator } from '@/types';
+import { ChartPeriod, ChartInterval, ChartIndicator, ChartData } from '@/types';
+import { marketApi } from '@/lib/api';
 import DataStatusBadge from '@/components/common/DataStatusBadge';
 import EmptyState from '@/components/common/EmptyState';
 
@@ -32,6 +33,13 @@ const indicators: { value: ChartIndicator; label: string }[] = [
   { value: 'MACD', label: 'MACD' },
 ];
 
+interface ChartApiResponse {
+  symbol: string;
+  period: string;
+  data: Array<{ date?: string; time?: string; open: number; high: number; low: number; close: number; volume: number }>;
+  data_status: string;
+}
+
 export default function ChartWidget() {
   const { selectedSymbol } = useMarketStore();
   const chartContainerRef = useRef<HTMLDivElement>(null);
@@ -40,6 +48,9 @@ export default function ChartWidget() {
   const [selectedIndicators, setSelectedIndicators] = useState<ChartIndicator[]>(['MA20', 'MA60']);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hasData, setHasData] = useState(false);
+  const [chartData, setChartData] = useState<ChartData[]>([]);
+  const [dataStatus, setDataStatus] = useState<string>('unavailable');
+  const [isLoading, setIsLoading] = useState(false);
 
   const toggleIndicator = (indicator: ChartIndicator) => {
     setSelectedIndicators((prev) =>
@@ -49,12 +60,42 @@ export default function ChartWidget() {
     );
   };
 
-  // Chart initialization placeholder - lightweight-charts would be initialized here
-  useEffect(() => {
-    // In production, this would initialize TradingView lightweight-charts
-    // and render candlestick data with the selected indicators
-    setHasData(false);
+  // Fetch chart data from the backend API
+  const fetchChartData = useCallback(async () => {
+    if (!selectedSymbol) return;
+    setIsLoading(true);
+    try {
+      const response = await marketApi.getChart(selectedSymbol, selectedPeriod, selectedInterval) as ChartApiResponse;
+      if (response && response.data && response.data.length > 0) {
+        // Map backend 'date' field to frontend 'time' field
+        const mappedData = response.data.map((d) => ({
+          time: d.date || d.time || '',
+          open: d.open,
+          high: d.high,
+          low: d.low,
+          close: d.close,
+          volume: d.volume,
+        }));
+        setChartData(mappedData);
+        setHasData(true);
+        setDataStatus(response.data_status || 'delayed');
+      } else {
+        setChartData([]);
+        setHasData(false);
+        setDataStatus(response?.data_status || 'unavailable');
+      }
+    } catch {
+      setChartData([]);
+      setHasData(false);
+      setDataStatus('unavailable');
+    } finally {
+      setIsLoading(false);
+    }
   }, [selectedSymbol, selectedPeriod, selectedInterval]);
+
+  useEffect(() => {
+    fetchChartData();
+  }, [fetchChartData]);
 
   return (
     <div className={`h-full flex flex-col ${isFullscreen ? 'fixed inset-0 z-50 bg-terminal-bg p-4' : ''}`}>
@@ -62,7 +103,7 @@ export default function ChartWidget() {
       <div className="flex items-center justify-between mb-2 flex-wrap gap-1">
         <div className="flex items-center gap-2">
           <span className="font-mono text-xs font-bold text-terminal-blue">{selectedSymbol}</span>
-          <DataStatusBadge status="unavailable" size="xs" />
+          <DataStatusBadge status={dataStatus as 'realtime' | 'delayed' | 'unavailable' | 'api_key_required'} size="xs" />
         </div>
 
         <div className="flex items-center gap-1">
@@ -136,7 +177,11 @@ export default function ChartWidget() {
 
       {/* Chart Area */}
       <div ref={chartContainerRef} className="flex-1 min-h-[200px] relative">
-        {!hasData ? (
+        {isLoading ? (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className="text-xs text-terminal-text-muted animate-pulse">차트 로딩 중...</span>
+          </div>
+        ) : !hasData ? (
           <div className="absolute inset-0 flex items-center justify-center">
             <EmptyState
               title="차트 데이터 없음"
@@ -145,7 +190,31 @@ export default function ChartWidget() {
             />
           </div>
         ) : (
-          <div className="w-full h-full bg-terminal-bg rounded-sm border border-terminal-border" />
+          <div className="w-full h-full bg-terminal-bg rounded-sm border border-terminal-border overflow-auto">
+            {/* Render OHLCV data as a simple text-based chart (lightweight-charts requires browser runtime) */}
+            <div className="p-2 text-xxs font-mono text-terminal-text">
+              <div className="flex justify-between text-terminal-text-dim mb-1 border-b border-terminal-border pb-1">
+                <span>날짜</span>
+                <span>시가</span>
+                <span>고가</span>
+                <span>저가</span>
+                <span>종가</span>
+                <span>거래량</span>
+              </div>
+              {chartData.slice(-20).map((point, idx) => (
+                <div key={idx} className="flex justify-between py-0.5">
+                  <span className="text-terminal-text-dim">{point.time}</span>
+                  <span>{point.open?.toFixed(2)}</span>
+                  <span className="text-terminal-green">{point.high?.toFixed(2)}</span>
+                  <span className="text-terminal-red">{point.low?.toFixed(2)}</span>
+                  <span className={point.close >= point.open ? 'text-terminal-green' : 'text-terminal-red'}>
+                    {point.close?.toFixed(2)}
+                  </span>
+                  <span className="text-terminal-text-dim">{point.volume?.toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
       </div>
 

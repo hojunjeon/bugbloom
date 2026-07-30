@@ -74,6 +74,30 @@ async def get_history(symbol: str, period: str = Query("1M", description="기간
     )
 
 
+@router.get("/chart/{symbol}", response_model=HistoryResponse)
+async def get_chart(
+    symbol: str,
+    period: str = Query("1M", description="기간: 1D, 1W, 1M, 3M, 1Y"),
+    interval: str = Query("1D", description="간격: 1D, 1W, 1M"),
+):
+    """차트 데이터 조회 (history 엔드포인트 래핑)"""
+    data = await market_data_service.get_history(symbol.upper(), period)
+    return HistoryResponse(
+        symbol=data.get("symbol", symbol),
+        period=data.get("period", period),
+        data=data.get("data", []),
+        data_status=DataStatus(data.get("data_status", "unavailable")),
+    )
+
+
+@router.get("/search")
+async def search_symbols(q: str = Query(..., description="검색 키워드")):
+    """종목 검색"""
+    # 기본 검색 구현 - 심볼이나 이름으로 검색
+    results = await market_data_service.search_symbols(q)
+    return {"query": q, "results": results, "total": len(results)}
+
+
 @router.get("/indices", response_model=List[IndexData])
 async def get_indices():
     """주요 지수 데이터"""

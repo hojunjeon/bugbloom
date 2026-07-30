@@ -18,10 +18,26 @@ router = APIRouter(prefix="/api/ai", tags=["AI 어시스턴트"])
 
 @router.post("/analyze", response_model=AIAnalyzeResponse)
 async def analyze(request: AIAnalyzeRequest):
-    """종목 AI 분석 (한국어 응답)"""
+    """종목 AI 분석 (한국어 응답) - POST"""
     result = await ai_assistant_service.analyze(
         symbol=request.symbol,
         analysis_type=request.analysis_type,
+    )
+    return AIAnalyzeResponse(
+        symbol=result["symbol"],
+        analysis=result["analysis"],
+        analysis_type=result["analysis_type"],
+        confidence=result.get("confidence"),
+        source=result["source"],
+    )
+
+
+@router.get("/analyze/{symbol}", response_model=AIAnalyzeResponse)
+async def analyze_by_symbol(symbol: str, analysis_type: str = "general"):
+    """종목 AI 분석 (한국어 응답) - GET (프론트엔드 호환)"""
+    result = await ai_assistant_service.analyze(
+        symbol=symbol.upper(),
+        analysis_type=analysis_type,
     )
     return AIAnalyzeResponse(
         symbol=result["symbol"],

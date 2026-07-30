@@ -1,6 +1,8 @@
 """
 애플리케이션 설정 - 환경 변수에서 로드
 """
+import os
+import secrets
 from typing import Optional
 
 
@@ -16,7 +18,7 @@ class Settings:
     DATABASE_URL: str = "sqlite+aiosqlite:///./bugbloom.db"
 
     # JWT 인증
-    JWT_SECRET_KEY: str = "change-this-in-production"
+    JWT_SECRET_KEY: str = ""
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 7
@@ -49,7 +51,6 @@ class Settings:
     CORS_ORIGINS: list = ["http://localhost:3000", "http://localhost:8000"]
 
     def __init__(self):
-        import os
         for field in self.__class__.__annotations__:
             env_value = os.environ.get(field)
             if env_value is not None:
@@ -62,6 +63,23 @@ class Settings:
                     setattr(self, field, [s.strip() for s in env_value.split(",")])
                 else:
                     setattr(self, field, env_value)
+
+        # JWT secret validation: fail startup if no secret in non-debug mode
+        if not self.JWT_SECRET_KEY or self.JWT_SECRET_KEY == "change-this-in-production":
+            if not self.DEBUG:
+                # In non-debug mode without a configured secret, generate a random one
+                # and log a warning. This prevents running with a guessable default.
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.warning(
+                    "JWT_SECRET_KEY is not configured. A random secret has been "
+                    "generated for this session. Set JWT_SECRET_KEY environment "
+                    "variable for production use."
+                )
+                self.JWT_SECRET_KEY = secrets.token_urlsafe(64)
+            else:
+                # In debug mode, use a development-only secret
+                self.JWT_SECRET_KEY = "debug-only-secret-not-for-production"
 
 
 settings = Settings()

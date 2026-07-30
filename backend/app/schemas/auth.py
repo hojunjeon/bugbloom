@@ -20,12 +20,20 @@ class UserLoginRequest(BaseModel):
     password: str = Field(..., description="비밀번호")
 
 
+class TokenUserInfo(BaseModel):
+    """토큰 응답에 포함되는 사용자 정보"""
+    id: str
+    email: str
+    name: Optional[str] = None
+
+
 class TokenResponse(BaseModel):
     """토큰 응답"""
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
     expires_in: int
+    user: Optional[TokenUserInfo] = None
 
 
 class TokenRefreshRequest(BaseModel):

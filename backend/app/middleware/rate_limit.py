@@ -1,9 +1,18 @@
 """
 간단한 레이트 리미팅 미들웨어
+
+NOTE: 이 구현은 인메모리 기반으로 다음 제한사항이 있습니다:
+- 프로세스 재시작 시 카운터 초기화
+- 다중 워커(worker) 환경에서 워커 수만큼 실질 제한이 배가됨
+- IP 목록이 무한 증가할 수 있음 (주기적 정리 미구현)
+
+프로덕션 환경에서는 Redis 기반 레이트 리미터를 사용해야 합니다:
+- REDIS_URL 설정이 있으면 Redis를 사용하도록 확장 가능
+- docker-compose에 Redis 서비스가 이미 프로비저닝되어 있음
 """
 import time
 from collections import defaultdict
-from typing import Dict, Tuple
+from typing import Dict
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -12,14 +21,31 @@ from starlette.responses import JSONResponse
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """
-    간단한 인메모리 레이트 리미터
+    인메모리 레이트 리미터 (개발용)
     IP 주소 기반으로 요청 수를 제한
+
+    프로덕션에서는 Redis 기반으로 교체 필요 (REDIS_URL 환경 변수 참조)
     """
 
     def __init__(self, app, requests_per_minute: int = 60):
         super().__init__(app)
         self.requests_per_minute = requests_per_minute
         self.request_counts: Dict[str, list] = defaultdict(list)
+        self._last_cleanup = time.time()
+        self._cleanup_interval = 300  # 5분마다 오래된 IP 정리
+
+    def _cleanup_stale_entries(self, now: float):
+        """오래된 IP 엔트리 정리 (메모리 누수 방지)"""
+        if now - self._last_cleanup < self._cleanup_interval:
+            return
+        self._last_cleanup = now
+        minute_ago = now - 60
+        stale_keys = [
+            ip for ip, timestamps in self.request_counts.items()
+            if not timestamps or timestamps[-1] < minute_ago
+        ]
+        for key in stale_keys:
+            del self.request_counts[key]
 
     async def dispatch(self, request: Request, call_next) -> Response:
         client_ip = request.client.host if request.client else "unknown"
@@ -31,6 +57,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         # 현재 시간
         now = time.time()
         minute_ago = now - 60
+
+        # 주기적으로 오래된 엔트리 정리
+        self._cleanup_stale_entries(now)
 
         # 1분 이내의 요청만 유지
         self.request_counts[client_ip] = [

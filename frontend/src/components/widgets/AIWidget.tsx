@@ -4,7 +4,14 @@ import React, { useState } from 'react';
 import { useSettingsStore } from '@/stores/settings';
 import { useMarketStore } from '@/stores/market';
 import { AIMessage } from '@/types';
+import { aiApi } from '@/lib/api';
 import DataStatusBadge from '@/components/common/DataStatusBadge';
+
+interface AIChatResponse {
+  response: string;
+  conversation_id: string;
+  source: string;
+}
 
 export default function AIWidget() {
   const { settings } = useSettingsStore();
@@ -19,12 +26,13 @@ export default function AIWidget() {
   ]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [conversationId, setConversationId] = useState<string | undefined>(undefined);
 
   const hasApiKey = !!settings.apiKeys.openai;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputValue.trim()) return;
+    if (!inputValue.trim() || isLoading) return;
 
     const userMessage: AIMessage = {
       id: `user-${Date.now()}`,
@@ -34,22 +42,38 @@ export default function AIWidget() {
     };
 
     setMessages((prev) => [...prev, userMessage]);
+    const messageText = inputValue;
     setInputValue('');
     setIsLoading(true);
 
-    // Simulate response (rule-based fallback when no API key)
-    setTimeout(() => {
+    try {
+      // Call the backend AI chat endpoint
+      const response = await aiApi.chat(messageText, conversationId) as AIChatResponse;
+
       const assistantMessage: AIMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
-        content: hasApiKey
-          ? '분석 중... (API 연결 시 실제 AI 응답이 표시됩니다)'
-          : `[규칙 기반 분석] ${selectedSymbol}에 대한 기본 분석입니다.\n\nAPI 키가 설정되지 않아 규칙 기반 분석만 제공됩니다. 설정에서 OpenAI API 키를 입력하면 고급 AI 분석을 이용할 수 있습니다.`,
+        content: response.response,
         timestamp: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, assistantMessage]);
+
+      // Track conversation ID for multi-turn conversations
+      if (response.conversation_id) {
+        setConversationId(response.conversation_id);
+      }
+    } catch {
+      // Fallback if API call fails
+      const errorMessage: AIMessage = {
+        id: `assistant-${Date.now()}`,
+        role: 'assistant',
+        content: '서버 연결에 실패했습니다. 잠시 후 다시 시도해주세요.',
+        timestamp: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
 
   return (
@@ -63,11 +87,11 @@ export default function AIWidget() {
         <span className="text-xxs text-terminal-text-dim">{settings.aiModel}</span>
       </div>
 
-      {/* API Key Warning */}
+      {/* API Key Info */}
       {!hasApiKey && (
         <div className="bg-terminal-orange/10 border border-terminal-orange/30 rounded-sm px-2 py-1.5 mb-2">
           <span className="text-xxs text-terminal-orange">
-            API 키 필요 - 설정에서 OpenAI API 키를 입력하세요. 현재 규칙 기반 분석만 가능합니다.
+            Gemini API 키 미설정 - 규칙 기반 한국어 분석 모드로 동작합니다. 설정에서 API 키를 입력하면 고급 AI 분석을 이용할 수 있습니다.
           </span>
         </div>
       )}

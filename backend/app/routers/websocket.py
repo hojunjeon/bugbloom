@@ -1,5 +1,6 @@
 """
 WebSocket 라우터 - 실시간 시세 스트리밍
+프론트엔드와 백엔드 메시지 형식 모두 지원
 """
 import asyncio
 import json
@@ -62,18 +63,43 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
+def _parse_client_message(message: dict) -> tuple:
+    """
+    클라이언트 메시지 파싱 - 두 가지 형식 모두 지원
+    형식 1 (백엔드 네이티브): {"action": "subscribe", "symbols": ["AAPL"]}
+    형식 2 (프론트엔드):      {"type": "subscribe", "data": {"symbol": "AAPL"}}
+    """
+    # 형식 2: 프론트엔드 형식 (type + data)
+    if "type" in message and "action" not in message:
+        action = message.get("type", "")
+        data = message.get("data", {})
+        if isinstance(data, dict) and "symbol" in data:
+            symbols = [data["symbol"]]
+        elif isinstance(data, dict) and "symbols" in data:
+            symbols = data["symbols"]
+        else:
+            symbols = []
+        return action, symbols
+
+    # 형식 1: 백엔드 네이티브 형식 (action + symbols)
+    action = message.get("action", "")
+    symbols = message.get("symbols", [])
+    return action, symbols
+
+
 @router.websocket("/ws/market")
 async def websocket_market_endpoint(websocket: WebSocket):
     """
     실시간 시장 데이터 WebSocket 엔드포인트
 
-    클라이언트 메시지 형식:
-    - 구독: {"action": "subscribe", "symbols": ["AAPL", "GOOGL"]}
-    - 구독 해제: {"action": "unsubscribe", "symbols": ["AAPL"]}
-    - 핑: {"action": "ping"}
+    클라이언트 메시지 (두 형식 모두 지원):
+    - 형식 1: {"action": "subscribe", "symbols": ["AAPL", "GOOGL"]}
+    - 형식 2: {"type": "subscribe", "data": {"symbol": "AAPL"}}
+    - 구독 해제: {"action": "unsubscribe", "symbols": ["AAPL"]} 또는 {"type": "unsubscribe", "data": {"symbol": "AAPL"}}
+    - 핑: {"action": "ping"} 또는 {"type": "ping"}
 
     서버 응답:
-    - 시세: {"type": "quote", "data": {...}}
+    - 시세: {"type": "price_update", "data": {...}}
     - 확인: {"type": "ack", "action": "...", "symbols": [...]}
     - 퐁: {"type": "pong"}
     """
@@ -86,10 +112,9 @@ async def websocket_market_endpoint(websocket: WebSocket):
         while True:
             data = await websocket.receive_text()
             message = json.loads(data)
-            action = message.get("action", "")
+            action, symbols = _parse_client_message(message)
 
             if action == "subscribe":
-                symbols = message.get("symbols", [])
                 symbols = [s.upper() for s in symbols]
                 manager.subscribe(websocket, symbols)
                 await manager.send_message(websocket, {
@@ -99,7 +124,6 @@ async def websocket_market_endpoint(websocket: WebSocket):
                 })
 
             elif action == "unsubscribe":
-                symbols = message.get("symbols", [])
                 symbols = [s.upper() for s in symbols]
                 manager.unsubscribe(websocket, symbols)
                 await manager.send_message(websocket, {
@@ -120,6 +144,15 @@ async def websocket_market_endpoint(websocket: WebSocket):
         manager.disconnect(websocket)
 
 
+@router.websocket("/ws")
+async def websocket_generic_endpoint(websocket: WebSocket):
+    """
+    일반 WebSocket 엔드포인트 (프론트엔드 호환)
+    /ws 경로로 접속하는 프론트엔드를 /ws/market과 동일하게 처리
+    """
+    await websocket_market_endpoint(websocket)
+
+
 async def _send_updates(websocket: WebSocket):
     """구독 중인 종목의 시세 업데이트 주기적 전송"""
     while True:
@@ -128,8 +161,9 @@ async def _send_updates(websocket: WebSocket):
             for symbol in list(subscribed_symbols):
                 try:
                     quote = await market_data_service.get_quote(symbol)
+                    # "price_update" 타입으로 전송 (프론트엔드가 기대하는 형식)
                     await manager.send_message(websocket, {
-                        "type": "quote",
+                        "type": "price_update",
                         "data": quote,
                     })
                 except Exception:

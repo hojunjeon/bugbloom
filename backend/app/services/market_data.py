@@ -310,6 +310,29 @@ class MarketDataService:
             {"name": "한국 3년물 국채", "rate": None, "change": None, "data_status": "unavailable"},
         ]
 
+    async def search_symbols(self, query: str) -> List[Dict[str, Any]]:
+        """종목 검색 - 주요 심볼 목록에서 검색"""
+        # 기본 심볼 사전 (외부 API 없이 기본 검색 지원)
+        known_symbols = [
+            {"symbol": "AAPL", "name": "Apple Inc.", "type": "stock", "exchange": "NASDAQ"},
+            {"symbol": "GOOGL", "name": "Alphabet Inc.", "type": "stock", "exchange": "NASDAQ"},
+            {"symbol": "MSFT", "name": "Microsoft Corp.", "type": "stock", "exchange": "NASDAQ"},
+            {"symbol": "AMZN", "name": "Amazon.com Inc.", "type": "stock", "exchange": "NASDAQ"},
+            {"symbol": "TSLA", "name": "Tesla Inc.", "type": "stock", "exchange": "NASDAQ"},
+            {"symbol": "META", "name": "Meta Platforms Inc.", "type": "stock", "exchange": "NASDAQ"},
+            {"symbol": "NVDA", "name": "NVIDIA Corp.", "type": "stock", "exchange": "NASDAQ"},
+            {"symbol": "005930.KS", "name": "삼성전자", "type": "stock", "exchange": "KRX"},
+            {"symbol": "000660.KS", "name": "SK하이닉스", "type": "stock", "exchange": "KRX"},
+            {"symbol": "035420.KS", "name": "NAVER", "type": "stock", "exchange": "KRX"},
+            {"symbol": "035720.KS", "name": "카카오", "type": "stock", "exchange": "KRX"},
+        ]
+        q = query.upper()
+        results = [
+            s for s in known_symbols
+            if q in s["symbol"].upper() or q in s["name"].upper()
+        ]
+        return results
+
 
 # 글로벌 서비스 인스턴스
 market_data_service = MarketDataService()
