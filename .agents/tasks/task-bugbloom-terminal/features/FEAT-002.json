@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "feat",
   "description": "Frontend foundation - Next.js 14 app with Bloomberg-style terminal UI, dark theme, drag-and-drop panels, resizable sections, and Korean language interface",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "Create frontend/ directory with Next.js 14 App Router structure: frontend/src/app/, frontend/src/components/, frontend/src/lib/, frontend/src/hooks/, frontend/src/stores/, frontend/src/types/, frontend/src/styles/",
     "Create frontend/package.json with dependencies: next@14, react@18, react-dom@18, typescript, tailwindcss, @tanstack/react-query, zustand (state management), react-grid-layout (drag-and-drop/resize), lightweight-charts (TradingView charts), recharts, lucide-react (icons), class-variance-authority, clsx, tailwind-merge, socket.io-client, jose (JWT), react-hot-toast",

@@ -1,0 +1,192 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-primary: #0a0a0f;
+    --bg-secondary: #111827;
+    --bg-tertiary: #1f2937;
+    --border-color: #374151;
+    --border-light: #4b5563;
+    --color-green: #00c853;
+    --color-red: #ff1744;
+    --color-blue: #3b82f6;
+    --color-yellow: #ffc107;
+    --color-orange: #ff9800;
+    --text-primary: #e5e7eb;
+    --text-muted: #9ca3af;
+    --text-dim: #6b7280;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Inter', 'Noto Sans KR', sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  /* High density terminal typography */
+  .font-data {
+    font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--bg-primary);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--border-light);
+  }
+}
+
+@layer components {
+  /* Bloomberg-style panel */
+  .terminal-panel {
+    @apply bg-terminal-bg-secondary border border-terminal-border rounded-sm;
+  }
+
+  .terminal-panel-header {
+    @apply flex items-center justify-between px-2 py-1 bg-terminal-bg-tertiary border-b border-terminal-border text-xs font-medium text-terminal-text-muted uppercase tracking-wider;
+  }
+
+  /* Data coloring */
+  .price-up {
+    @apply text-terminal-green;
+  }
+
+  .price-down {
+    @apply text-terminal-red;
+  }
+
+  .price-neutral {
+    @apply text-terminal-text;
+  }
+
+  /* High density table */
+  .terminal-table {
+    @apply w-full text-xs;
+  }
+
+  .terminal-table th {
+    @apply px-2 py-1 text-left text-terminal-text-muted font-medium uppercase tracking-wider border-b border-terminal-border;
+  }
+
+  .terminal-table td {
+    @apply px-2 py-1 border-b border-terminal-border/50 font-mono;
+  }
+
+  .terminal-table tr:hover {
+    @apply bg-terminal-bg-tertiary/50;
+  }
+
+  /* Button styles */
+  .btn-terminal {
+    @apply px-3 py-1.5 text-xs font-medium rounded-sm border border-terminal-border bg-terminal-bg-tertiary text-terminal-text hover:bg-terminal-border/50 transition-colors;
+  }
+
+  .btn-terminal-primary {
+    @apply px-3 py-1.5 text-xs font-medium rounded-sm bg-terminal-blue text-white hover:bg-terminal-blue/80 transition-colors;
+  }
+
+  .btn-terminal-danger {
+    @apply px-3 py-1.5 text-xs font-medium rounded-sm bg-terminal-red text-white hover:bg-terminal-red/80 transition-colors;
+  }
+
+  .btn-terminal-success {
+    @apply px-3 py-1.5 text-xs font-medium rounded-sm bg-terminal-green text-black hover:bg-terminal-green/80 transition-colors;
+  }
+
+  /* Input styles */
+  .input-terminal {
+    @apply px-2 py-1.5 text-xs bg-terminal-bg border border-terminal-border rounded-sm text-terminal-text placeholder-terminal-text-dim focus:border-terminal-blue focus:outline-none;
+  }
+
+  /* React Grid Layout overrides */
+  .react-grid-layout {
+    position: relative;
+  }
+
+  .react-grid-item {
+    transition: all 200ms ease;
+    transition-property: left, top, width, height;
+  }
+
+  .react-grid-item.cssTransforms {
+    transition-property: transform, width, height;
+  }
+
+  .react-grid-item.react-draggable-dragging {
+    transition: none;
+    z-index: 100;
+    opacity: 0.9;
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
+  }
+
+  .react-grid-item > .react-resizable-handle {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    bottom: 0;
+    right: 0;
+    cursor: se-resize;
+  }
+
+  .react-grid-item > .react-resizable-handle::after {
+    content: '';
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 6px;
+    height: 6px;
+    border-right: 2px solid var(--border-light);
+    border-bottom: 2px solid var(--border-light);
+  }
+}
+
+@layer utilities {
+  .text-gain {
+    color: var(--color-green);
+  }
+
+  .text-loss {
+    color: var(--color-red);
+  }
+
+  .text-highlight {
+    color: var(--color-blue);
+  }
+
+  .bg-live-warning {
+    background-color: rgba(255, 23, 68, 0.15);
+    border-color: var(--color-red);
+  }
+
+  .bg-paper-mode {
+    background-color: rgba(0, 200, 83, 0.1);
+    border-color: var(--color-green);
+  }
+}
