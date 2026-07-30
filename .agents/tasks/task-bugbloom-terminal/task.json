@@ -1,0 +1,7 @@
+{
+  "task_id": "task-bugbloom-terminal",
+  "task_description": "Build a Bloomberg-terminal-style Korean financial terminal for US/Korean stock investors. Full-stack application with FastAPI backend, Next.js frontend, drag-and-drop panel UI, real market data integration, AI assistant, portfolio management, and paper/live trading support.",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003"],
+  "blocked_reason": null
+}
